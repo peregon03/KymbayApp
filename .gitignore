@@ -1,0 +1,7 @@
+/datos/
+/supabase/02_importar_datos_locales.sql
+/.wrangler/
+/node_modules/
+.env*
+.dev.vars*
+*.bak
