@@ -1,0 +1,12 @@
+{
+  "name": "kymbayapp",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-06-01",
+  // Conserva las variables configuradas en el panel de Cloudflare al desplegar.
+  "keep_vars": true,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  }
+}
