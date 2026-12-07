@@ -1,4 +1,4 @@
-import {change,resolve,chat,fail} from '../../domain.mjs';
+import {change,applyChange,resolve,chat,fail} from '../../domain.mjs';
 import {areas,fields} from '../../public/model.js';
 
 const cookieName='__Host-kymbaya-session';
@@ -52,6 +52,8 @@ async function readProposal(env,userId,token){
  }catch{}
  return null;
 }
+// ADMIN_USER_ID admite varios UID separados por coma.
+const allowed=(env,id)=>!!id && env.ADMIN_USER_ID.split(',').map(item=>item.trim()).includes(id);
 async function load(env){
  const response=await supabase(env,table+'?id=eq.1&select=revision,state',{admin:true});
  if(!response.ok) return null;
@@ -73,7 +75,7 @@ export async function onRequest({request,env}){
    if(response.status>=500) return problem('Supabase Auth no está disponible en este momento.',502);
    if(!response.ok) return problem('El correo o la contraseña son incorrectos.',401);
    const session=await response.json();
-   if(session.user?.id!==env.ADMIN_USER_ID.trim()) return problem('Esta cuenta no tiene acceso al área administrativa.',403);
+   if(!allowed(env,session.user?.id)) return problem('Esta cuenta no tiene acceso al área administrativa.',403);
    return json({ok:true},200,{'Set-Cookie':cookie(session.access_token,Math.min(session.expires_in,3600))});
   }catch{return problem('No se pudo iniciar sesión. Comprueba la configuración de Supabase.',502);}
  }
@@ -84,7 +86,7 @@ export async function onRequest({request,env}){
   if(userResponse.status>=500 || userResponse.status===429) return problem('Supabase Auth no está disponible en este momento.',502);
   if(!userResponse.ok) return problem('Vuelve a iniciar sesión.',401);
   const user=await userResponse.json();
-  if(user.id!==env.ADMIN_USER_ID.trim()) return problem('Esta cuenta no tiene acceso al área administrativa.',403);
+  if(!allowed(env,user.id)) return problem('Esta cuenta no tiene acceso al área administrativa.',403);
   const reading=request.method==='GET' && ['state','backup'].includes(route);
   const writing=request.method==='POST' && ['change','chat','confirm'].includes(route);
   if(!reading&&!writing) return problem('Ruta no disponible.',404);
@@ -116,7 +118,7 @@ export async function onRequest({request,env}){
   const pending=route==='confirm'?await readProposal(env,user.id,input.token):input;
   if(!pending) return problem('La propuesta caducó. Vuelve a escribir la solicitud.',400);
   if(pending.revision!==state.revision) return problem('Los datos cambiaron. Actualiza la página y vuelve a intentarlo.',409);
-  change(state,pending.op);
+  applyChange(state,pending.op,user.email || user.id);
   state.revision++;
   const update=await supabase(env,table+'?id=eq.1&revision=eq.'+pending.revision,{method:'PATCH',admin:true,data:{state,revision:state.revision}});
   if(!update.ok) return problem('Supabase no pudo guardar el cambio. Inténtalo de nuevo.',502);

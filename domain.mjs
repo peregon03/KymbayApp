@@ -87,6 +87,18 @@ function change(state,op){
   }
  }
 }
+// Aplica un cambio y deja constancia de quién lo hizo. Conserva los últimos 500.
+function applyChange(state,op,author){
+ const find=()=>state[op.area]?.find?.(row=>row.id===op.id);
+ const before=find();
+ const known=new Set(state[op.area]?.map?.(row=>row.id));
+ change(state,op);
+ const structural=op.action==='column' || op.action==='rename';
+ const row=op.action==='create' ? state[op.area].find(item=>!known.has(item.id)) : find() ?? before;
+ const entry={at:new Date().toISOString(),by:author,area:op.area,action:op.action,
+  id:structural?undefined:row.id,name:structural?String(op.label).trim():row.name};
+ state.history=[entry,...(state.history ?? [])].slice(0,500);
+}
 function areaFrom(word){
  return ({cliente:'customers',clientes:'customers',venta:'sales',ventas:'sales',gasto:'expenses',gastos:'expenses',producto:'products',productos:'products',inventario:'products'})[normalize(word)];
 }
@@ -157,4 +169,4 @@ async function chat(message,state,online,env){
  if(!response.ok) fail('El modelo conectado respondió con un error ('+response.status+').');
  return JSON.parse((await response.json()).choices[0].message.content);
 }
-export { change, resolve, chat, fail };
+export { change, applyChange, resolve, chat, fail };

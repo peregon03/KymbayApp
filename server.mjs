@@ -1,6 +1,6 @@
 import http from 'node:http';
 import { randomUUID } from 'node:crypto';
-import { change, resolve, chat, fail } from './domain.mjs';
+import { change, applyChange, resolve, chat, fail } from './domain.mjs';
 import { readFileSync, writeFileSync, mkdirSync, renameSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { fields, areas } from './public/model.js';
@@ -68,7 +68,7 @@ http.createServer(async(req,res)=>{
   const pending=path==='/api/confirm' ? proposals.get(input.token) : input;
   if(!pending || (path==='/api/confirm' && pending.expires<Date.now())) fail('La propuesta caducó. Vuelve a escribir la solicitud.');
   if(pending.revision!==state.revision) return send(409,{error:'Los datos cambiaron. Actualiza la vista y vuelve a intentarlo.'});
-  change(state,pending.op);
+  applyChange(state,pending.op,'Equipo local');
   state.revision++;
   const temporary=database+'.tmp';
   writeFileSync(temporary,JSON.stringify(state,null,2),'utf8');

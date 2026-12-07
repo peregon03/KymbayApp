@@ -39,7 +39,7 @@
 | `SUPABASE_URL` | Project URL de Supabase, empieza con `https://` | Text |
 | `SUPABASE_PUBLISHABLE_KEY` | Clave que empieza con `sb_publishable_` | Text |
 | `SUPABASE_SECRET_KEY` | Clave que empieza con `sb_secret_` | Secret |
-| `ADMIN_USER_ID` | User UID del paso 4 de Supabase | Text |
+| `ADMIN_USER_ID` | User UID de cada usuario autorizado, separados por coma | Text |
 | `OPENAI_API_KEY` | Clave propia de OpenAI, opcional | Secret |
 
 5. Si agregaste la configuración después del primer despliegue, entra en **Deployments** y usa **Retry deployment** sobre el despliegue de producción, o publica un nuevo commit a `main`.

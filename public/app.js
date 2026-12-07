@@ -2,7 +2,7 @@ import {areas,fields,statuses,today,money,normalize} from './model.js';
 
 const $=selector=>document.querySelector(selector);
 const esc=value=>String(value ?? '').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-const nav=[['home','Resumen','◫'],['customers','Clientes','◎'],['sales','Contabilidad','▤'],['products','Inventario','▧'],['chat','Asistente','✦']];
+const nav=[['home','Resumen','◫'],['customers','Clientes','◎'],['sales','Contabilidad','▤'],['products','Inventario','▧'],['chat','Asistente','✦'],['history','Historial','◷']];
 let state;
 let area;
 let filter='';
@@ -12,6 +12,8 @@ let busy=false;
 let toastTimer;
 const title=key=>state.titles[key] || areas[key].title;
 const date=value=>value ? new Intl.DateTimeFormat('es-CO',{dateStyle:'medium',timeZone:'UTC'}).format(new Date(value+'T12:00:00Z')) : '—';
+const moment=value=>new Intl.DateTimeFormat('es-CO',{dateStyle:'medium',timeStyle:'short',timeZone:'America/Bogota'}).format(new Date(value));
+const actionNames={create:'Creó',update:'Editó',delete:'Eliminó',column:'Agregó la columna',rename:'Renombró la tabla a'};
 function toast(message){
  $('#toast').textContent=message;
  clearTimeout(toastTimer);
@@ -54,13 +56,20 @@ function render(){
  $('#logout').hidden=!state.cloud;
  $('#workspace-status').textContent=state.cloud?'Conectado a Supabase':'Espacio local';
  const key=location.hash.slice(1);
- area=['home','chat',...Object.keys(areas)].includes(key)?key:'home';
+ area=['home','chat','history',...Object.keys(areas)].includes(key)?key:'home';
  const current=area==='expenses'?'sales':area;
  $('#nav').innerHTML=nav.map(([key,label,icon])=>'<a href="#'+key+'" '+(key===current?'aria-current="page"':'')+'><span aria-hidden="true">'+icon+'</span>'+esc(state.titles[key] && key!=='sales'?title(key):label)+'</a>').join('');
- $('#crumb').textContent=area in areas?title(area):(area==='chat'?'Asistente':'Resumen');
+ $('#crumb').textContent=area in areas?title(area):({chat:'Asistente',history:'Historial'}[area]||'Resumen');
  if(area==='home') return home();
  if(area==='chat') return chatView();
+ if(area==='history') return historyView();
  tableView();
+}
+function historyView(){
+ const entries=state.history || [];
+ $('#view').innerHTML='<header class="page-header"><div><h1>Historial</h1><p>Quién hizo cada cambio y cuándo. Se conservan los últimos 500.</p></div></header><div class="table">'+
+ (entries.length?'<table><thead><tr>'+['Fecha','Usuario','Cambio','Área','Registro'].map(label=>'<th scope="col">'+label+'</th>').join('')+'</tr></thead><tbody>'+
+ entries.map(entry=>'<tr>'+[moment(entry.at),entry.by,actionNames[entry.action],title(entry.area),entry.name].map(value=>'<td>'+esc(value)+'</td>').join('')+'</tr>').join('')+'</tbody></table>':'<p class="empty">Todavía no hay cambios registrados.</p>')+'</div>';
 }
 function sum(key){return state[key].reduce((sum,row)=>sum+Math.round(row.amount*100),0)/100;}
 function metric(label,value,detail){
@@ -129,10 +138,12 @@ function inputFor(field,row){
 function editor(key,id){
  const row=state[key].find(item=>item.id===id) || {};
  const revision=state.revision;
+ const last=id && state.history?.find(entry=>entry.id===id);
  const dialog=$('#editor');
  const form=$('#edit-form');
  form.innerHTML='<div class="dialog-head"><h2>'+(id?'Editar ':'Registrar ')+areas[key].one+'</h2><button type="button" class="secondary" data-close aria-label="Cerrar">×</button></div><div class="form-grid">'+fields(key,state).map(field=>inputFor(field,row)).join('')+'</div>'+
  (key==='sales'?'<p>Si vinculas un producto, la venta descuenta las unidades de su stock.</p>':'')+
+ (last?'<p>Último cambio: '+esc(last.by)+' · '+esc(moment(last.at))+'</p>':'')+
  '<p class="form-error" role="alert"></p><div class="dialog-actions">'+(id?'<button type="button" class="danger" data-delete>Eliminar</button>':'')+'<button type="button" class="secondary" data-close>Cancelar</button><button type="submit">Guardar</button></div>';
  async function save(action){
   const buttons=form.querySelectorAll('button');
